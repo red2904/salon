@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MASTER
+  CLIENT
+}
+
+enum AppointmentStatus {
+  UPCOMING
+  COMPLETED
+  CANCELLED
+}
+
+enum RecommendationSendStatus {
+  SENT
+  BOOKED
+  COMPLETED
+  FAILED
+  BLOCKED
+  SKIPPED
+  DISMISSED
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  profile       Profile?
+  roles         UserRole[]
+  master        Master?
+  appointments  Appointment[]  @relation("ClientAppointments")
+  refreshTokens RefreshToken[]
+  recommendationSends RecommendationSend[]
+
+  @@map("users")
+}
+
+model UserRole {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  role      Role
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+model Profile {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @unique @map("user_id") @db.Uuid
+  firstName      String    @map("first_name")
+  lastName       String    @map("last_name")
+  patronymic     String?
+  fullName       String    @map("full_name")
+  phone          String?
+  birthDate      DateTime? @map("birth_date") @db.Date
+  avatarUrl      String?   @map("avatar_url")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Master {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  name      String
+  specialty String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  services     MasterService[]
+  availability MasterAvailability[]
+  appointments Appointment[]
+
+  @@map("masters")
+}
+
+model Service {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  category        String
+  price           Int
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  masterServices MasterService[]
+  appointments   Appointment[]
+
+  @@map("services")
+}
+
+model MasterService {
+  id              String   @id @default(uuid()) @db.Uuid
+  masterId        String   @map("master_id") @db.Uuid
+  serviceId       String   @map("service_id") @db.Uuid
+  durationMinutes Int      @map("duration_minutes")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  master  Master  @relation(fields: [masterId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([masterId, serviceId])
+  @@map("master_services")
+}
+
+model Appointment {
+  id              String            @id @default(uuid()) @db.Uuid
+  clientUserId    String            @map("client_user_id") @db.Uuid
+  masterId        String            @map("master_id") @db.Uuid
+  serviceId       String            @map("service_id") @db.Uuid
+  appointmentDate DateTime          @map("appointment_date") @db.Date
+  startTime       String            @map("start_time")
+  endTime         String            @map("end_time")
+  status          AppointmentStatus
+  notes           String?
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  client       User                @relation("ClientAppointments", fields: [clientUserId], references: [id], onDelete: Cascade)
+  master       Master              @relation(fields: [masterId], references: [id], onDelete: Cascade)
+  service      Service             @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  availability MasterAvailability?
+
+  @@map("appointments")
+}
+
+model MasterAvailability {
+  id            String   @id @default(uuid()) @db.Uuid
+  masterId      String   @map("master_id") @db.Uuid
+  availableDate DateTime @map("available_date") @db.Date
+  startTime     String   @map("start_time")
+  endTime       String   @map("end_time")
+  isBooked      Boolean  @default(false) @map("is_booked")
+  appointmentId String?  @unique @map("appointment_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  master      Master       @relation(fields: [masterId], references: [id], onDelete: Cascade)
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+
+  @@unique([masterId, availableDate, startTime])
+  @@map("master_availability")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model PendingRegistration {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  firstName    String   @map("first_name")
+  lastName     String   @map("last_name")
+  patronymic   String?
+  phone        String?
+  token        String   @unique
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("pending_registrations")
+}
+
+
+model SalonSettings {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String
+  phone      String?
+  address    String?
+  email      String?
+  workHours  String?  @map("work_hours")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("salon_settings")
+}
+
+
+model RecommendationSend {
+  id                     String                   @id @default(uuid()) @db.Uuid
+  clientId               String                   @map("client_id") @db.Uuid
+  recommendationKey      String                   @unique @map("recommendation_key")
+  segment                String?                  @map("segment")
+  offerType              String?                  @map("offer_type")
+  messageText            String                   @map("message_text")
+  status                 RecommendationSendStatus @default(SENT)
+  sentAt                 DateTime                 @default(now()) @map("sent_at")
+  bookedAppointmentId    String?                  @map("booked_appointment_id") @db.Uuid
+  completedAppointmentId String?                  @map("completed_appointment_id") @db.Uuid
+  dismissedAt            DateTime?                @map("dismissed_at")
+  createdAt              DateTime                 @default(now()) @map("created_at")
+  updatedAt              DateTime                 @updatedAt @map("updated_at")
+
+  client User @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, status])
+  @@map("recommendation_sends")
+}

@@ -1,0 +1,33 @@
+# Lovable мусор
+README.md
+README.*
+.lovable/
+lovable/
+
+# Зависимости
+node_modules/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+
+# Сборка / кэш
+dist/
+build/
+.vite/
+.cache/
+*.log
+
+# Секреты
+.env
+.env.*
+!.env.example
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
